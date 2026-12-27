@@ -9,8 +9,9 @@ import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 
 /**
- * OpenGL preview foundation. It renders a test pattern until decoded video
- * frames are connected through the MediaCodec input path.
+ * OpenGL ES 2.0 calibration preview.
+ * This proves the live grading controls and shader pipeline before video
+ * decoding is connected. It currently renders a generated calibration chart.
  */
 internal class ColorPreviewRenderer : GLSurfaceView.Renderer {
     private val vertices = floatArrayOf(
@@ -20,7 +21,11 @@ internal class ColorPreviewRenderer : GLSurfaceView.Renderer {
     private lateinit var vertexBuffer: FloatBuffer
     private var program = 0
     private var texture = 0
-    private var parameters = ColorParameters()
+    @Volatile private var parameters = ColorParameters()
+
+    fun updateParameters(update: (ColorParameters) -> ColorParameters) {
+        parameters = update(parameters).validated()
+    }
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         GLES20.glClearColor(0f, 0f, 0f, 1f)
@@ -63,13 +68,17 @@ internal class ColorPreviewRenderer : GLSurfaceView.Renderer {
     }
 
     private fun createTestTexture(): Int {
-        val data = byteArrayOf(
-            -1, 24, 24, -1, 24, -1, 24, -1, 24, 24, -1, -1, -1, -1, -1, -1,
-            -1, 80, 24, -1, 24, -1, 80, -1, 80, 24, -1, -1, -1, -1, -1, -1,
-            40, 24, -1, -1, -1, 80, 24, -1, 24, -1, 80, -1, -1, -1, -1, -1,
-            10, 10, 10, -1, 70, 70, 70, -1, -1, -1, -1, -1, -1, -1, -1, -1
+        val pixels = ByteBuffer.allocateDirect(4 * 4 * 4).order(ByteOrder.nativeOrder())
+        val colors = arrayOf(
+            intArrayOf(22, 30, 42), intArrayOf(55, 75, 105), intArrayOf(120, 140, 155), intArrayOf(220, 225, 230),
+            intArrayOf(25, 65, 55), intArrayOf(40, 130, 105), intArrayOf(190, 125, 75), intArrayOf(235, 195, 135),
+            intArrayOf(65, 35, 30), intArrayOf(130, 65, 45), intArrayOf(190, 105, 70), intArrayOf(245, 180, 130),
+            intArrayOf(8, 10, 14), intArrayOf(35, 38, 44), intArrayOf(95, 98, 105), intArrayOf(235, 235, 235)
         )
-        val pixels = ByteBuffer.allocateDirect(data.size).order(ByteOrder.nativeOrder()).put(data)
+        colors.forEach { c ->
+            pixels.put(c[0].toByte()); pixels.put(c[1].toByte())
+            pixels.put(c[2].toByte()); pixels.put(255.toByte())
+        }
         pixels.position(0)
         val ids = IntArray(1)
         GLES20.glGenTextures(1, ids, 0)
