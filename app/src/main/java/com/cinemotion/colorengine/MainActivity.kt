@@ -19,6 +19,11 @@ class MainActivity : Activity() {
     private lateinit var glView: GLSurfaceView
     private lateinit var renderer: ColorPreviewRenderer
     private val labels = mutableMapOf<String, TextView>()
+    private val sliders = mutableMapOf<String, SeekBar>()
+    private val initialProgress = mapOf(
+        "Exposure" to 500, "Contrast" to 500, "Saturation" to 500,
+        "Temperature" to 500, "Brightness" to 500
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -30,7 +35,6 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.rgb(12, 14, 18))
         }
-
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(20, 18, 20, 14)
@@ -95,14 +99,16 @@ class MainActivity : Activity() {
             setPadding(12, 12, 12, 8)
             setOnClickListener {
                 renderer.updateParameters { ColorParameters() }
-                labels.values.forEach { it.text = "0.00" }
+                sliders.forEach { (name, seek) ->
+                    seek.progress = initialProgress[name] ?: 500
+                }
+                glView.requestRender()
             }
         }
         controls.addView(reset)
         root.addView(controls, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ))
-
         setContentView(root)
     }
 
@@ -118,8 +124,8 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val title = text(name.uppercase(), 10f, Color.rgb(190, 198, 210), true)
-        row.addView(title, LinearLayout.LayoutParams(92, ViewGroup.LayoutParams.WRAP_CONTENT))
+        row.addView(text(name.uppercase(), 10f, Color.rgb(190, 198, 210), true),
+            LinearLayout.LayoutParams(92, ViewGroup.LayoutParams.WRAP_CONTENT))
         val valueLabel = text("%.2f".format(initial), 10f, Color.WHITE, true).apply {
             gravity = Gravity.END or Gravity.CENTER_VERTICAL
         }
@@ -129,7 +135,7 @@ class MainActivity : Activity() {
 
         val seek = SeekBar(this).apply {
             max = 1000
-            progress = (((initial - min) / (max - min)) * 1000f).toInt()
+            progress = initialProgress[name] ?: 500
             progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(110, 190, 170))
             thumbTintList = android.content.res.ColorStateList.valueOf(Color.rgb(110, 190, 170))
             progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(62, 70, 82))
@@ -138,11 +144,13 @@ class MainActivity : Activity() {
                     val value = min + (max - min) * progress / 1000f
                     valueLabel.text = "%.2f".format(value)
                     onValue(value)
+                    if (::glView.isInitialized) glView.requestRender()
                 }
                 override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
                 override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
             })
         }
+        sliders[name] = seek
         parent.addView(seek, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ))
